@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 400" width="1160" height="400" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">
+<defs>
+<marker id="arr-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a78d6"/></marker>
+<marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d95926"/></marker>
+</defs>
+<rect x="0" y="0" width="1160" height="400" rx="14" fill="#fcfcfb"/>
+<text x="30" y="44" font-size="20" font-weight="700" fill="#0b0b0b">2층 신경망: 한 미니배치의 흐름</text>
+<line x1="760" y1="38" x2="800" y2="38" stroke="#2a78d6" stroke-width="2.5" marker-end="url(#arr-f)"/>
+<text x="808" y="43" font-size="14" fill="#52514e">Forward (값)</text>
+<line x1="940" y1="38" x2="980" y2="38" stroke="#d95926" stroke-width="2.5" marker-end="url(#arr-b)"/>
+<text x="988" y="43" font-size="14" fill="#52514e">Backward (기울기)</text>
+<text x="30" y="134" font-size="17" font-weight="700" fill="#0b0b0b">x</text>
+<text x="30" y="172" font-size="13" fill="#52514e">(B, 784)</text>
+<text x="30" y="190" font-size="12" fill="#8a8984">사진 B장</text>
+<line x1="56" y1="146" x2="146" y2="146" stroke="#2a78d6" stroke-width="2.5" marker-end="url(#arr-f)"/>
+<rect x="150" y="120" width="150" height="76" rx="10" fill="#ffffff" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="225.0" y="153" text-anchor="middle" font-size="17" font-weight="700" fill="#0b0b0b">Affine 1</text>
+<text x="225.0" y="176" text-anchor="middle" font-size="13" fill="#52514e">x · W1 + b1</text>
+<rect x="390" y="120" width="130" height="76" rx="10" fill="#ffffff" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="455.0" y="153" text-anchor="middle" font-size="17" font-weight="700" fill="#0b0b0b">ReLU</text>
+<text x="455.0" y="176" text-anchor="middle" font-size="13" fill="#52514e">max(0, x)</text>
+<rect x="610" y="120" width="150" height="76" rx="10" fill="#ffffff" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="685.0" y="153" text-anchor="middle" font-size="17" font-weight="700" fill="#0b0b0b">Affine 2</text>
+<text x="685.0" y="176" text-anchor="middle" font-size="13" fill="#52514e">h · W2 + b2</text>
+<rect x="850" y="120" width="170" height="76" rx="10" fill="#ffffff" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="935.0" y="153" text-anchor="middle" font-size="17" font-weight="700" fill="#0b0b0b">Softmax + CE</text>
+<text x="935.0" y="176" text-anchor="middle" font-size="13" fill="#52514e">확률 → loss</text>
+<line x1="304" y1="146" x2="386" y2="146" stroke="#2a78d6" stroke-width="2.5" marker-end="url(#arr-f)"/>
+<text x="345.0" y="134" text-anchor="middle" font-size="13" fill="#52514e">(B, 128)</text>
+<line x1="386" y1="178" x2="304" y2="178" stroke="#d95926" stroke-width="2.5" marker-end="url(#arr-b)"/>
+<text x="345.0" y="200" text-anchor="middle" font-size="13" fill="#52514e">dx</text>
+<line x1="524" y1="146" x2="606" y2="146" stroke="#2a78d6" stroke-width="2.5" marker-end="url(#arr-f)"/>
+<text x="565.0" y="134" text-anchor="middle" font-size="13" fill="#52514e">(B, 128)</text>
+<line x1="606" y1="178" x2="524" y2="178" stroke="#d95926" stroke-width="2.5" marker-end="url(#arr-b)"/>
+<text x="565.0" y="200" text-anchor="middle" font-size="13" fill="#52514e">mask 자리는 0</text>
+<line x1="764" y1="146" x2="846" y2="146" stroke="#2a78d6" stroke-width="2.5" marker-end="url(#arr-f)"/>
+<text x="805.0" y="134" text-anchor="middle" font-size="13" fill="#52514e">logits (B, 10)</text>
+<line x1="846" y1="178" x2="764" y2="178" stroke="#d95926" stroke-width="2.5" marker-end="url(#arr-b)"/>
+<text x="805.0" y="200" text-anchor="middle" font-size="13" fill="#52514e">(p − t) / B</text>
+<line x1="1024" y1="146" x2="1076" y2="146" stroke="#2a78d6" stroke-width="2.5" marker-end="url(#arr-f)"/>
+<text x="1084" y="152" font-size="17" font-weight="700" fill="#0b0b0b">loss</text>
+<line x1="1076" y1="178" x2="1024" y2="178" stroke="#d95926" stroke-width="2.5" marker-end="url(#arr-b)"/>
+<line x1="225.0" y1="202" x2="225.0" y2="308" stroke="#d95926" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr-b)"/>
+<text x="235.0" y="240" font-size="13" fill="#52514e">dW1, db1 저장</text>
+<line x1="685.0" y1="202" x2="685.0" y2="308" stroke="#d95926" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr-b)"/>
+<text x="695.0" y="240" font-size="13" fill="#52514e">dW2, db2 저장</text>
+<rect x="150" y="312" width="610" height="40" rx="10" fill="#eef4fc" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="455" y="337" text-anchor="middle" font-size="15" fill="#0b0b0b"><tspan font-weight="700">Update (SGD)</tspan>   W −= lr × dW,  b −= lr × db   (제자리 갱신)</text>
+<text x="820" y="337" font-size="13" fill="#8a8984">B = 128,  lr = 0.1</text>
+</svg>

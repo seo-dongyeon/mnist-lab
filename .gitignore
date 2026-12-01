@@ -224,3 +224,5 @@ __marimo__/
 
 # MNIST 데이터 (download_mnist.py로 생성, 커밋하지 않음)
 data/mnist.npz
+# 수화 MNIST 데이터 (전공 HW1에서 복사, 커밋하지 않음)
+data/sign_mnist_*.csv

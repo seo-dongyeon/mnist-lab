@@ -1,99 +1,151 @@
-# 과제 - 신경망을 이용한 손글씨 숫자 인식 
+# 9조 · NumPy로 만든 2층 신경망과 과적합 실험
 
-딥러닝 프레임워크 없이 NumPy로 2층 신경망의 핵심 계산을 직접 구현하는 교육용 과제입니다.
+> 과제 안내 원문은 [docs/README.md](docs/README.md)에 있다.
 
-목표는 MNIST 정확도 경쟁이 아닙니다. 다음 흐름을 코드, 수식, 배열 shape으로 설명하고 핵심 forward/backward 계산을 직접 작성하는 것이 목표입니다.
+## 1. 만든 것
 
-```text
-입력 -> Affine -> ReLU -> Affine -> logits -> Softmax + Cross Entropy
-     <-   dx   <-  dx  <-   dx   <- gradient
+프레임워크 없이 NumPy만으로 손글씨 숫자(MNIST)를 분류하는 2층 신경망을 구현했다.
 
-Forward -> Loss -> Backward -> Update
-```
+![2층 신경망 구조: Forward, Backward, Update](docs/architecture.svg)
 
-세부 과제 안내는 함께 배포된 과제 문서 「과제 - 신경망을 이용한 손글씨 숫자 인식」을 먼저 읽으세요.
+| 파일 | 직접 구현한 것 | 핵심 |
+| --- | --- | --- |
+| `src/layers.py` | `Affine.forward / backward` | `x @ W + b`, `dW = x.T @ dout`, `db = Σ dout`, `dx = dout @ W.T` |
+| `src/activations.py` | `ReLU.forward / backward` | `x <= 0` 위치를 mask로 저장, backward에서 그 자리 기울기 0 |
+| `src/losses.py` | `SoftmaxWithLoss.forward / backward` | 행별 max-shift, clip 후 log, 기울기 `(p − t) / B` |
+| `src/optimizers.py` | `SGD.update` | 제자리 갱신 `param -= lr * grad` |
+| `src/training.py` | `train()` 네 단계 연결 | Forward → Loss → Backward → Update |
 
-## 빠른 시작
+검증: 전체 테스트 36개 통과, gradient check 통과
+
+## 2. 기본 세팅으로 돌린 결과
+
+| 항목 | 값 |
+| --- | --- |
+| 구조 | 784 → 128 → 10, 파라미터 101,770개 |
+| optimizer | SGD, lr 0.1 |
+| batch size | 128 |
+| epoch | **10** |
+| 학습 loss | 0.4560 → **0.0904** |
+| 테스트 정확도 | **97.01%** (학습에 쓰지 않은 10,000장) |
+
+loss가 계속 줄었고 정확도도 97%가 나왔다.
+
+## 3. 더 학습시키면 더 높아지지 않을까? → 30 epoch
+
+| epoch | 학습 loss | 학습 정확도 | 테스트 정확도 | 차이 (gap) |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.0904 | 97.66% | 97.01% | 0.65 |
+| 30 | 0.0315 | 99.41% | 97.78% | **1.63** |
+
+테스트는 0.77%p 오르는 동안 학습은 1.75%p 올랐다. 학습과 테스트의 차이가 벌어지기 시작했다. **과적합 조짐**이다.
+
+## 4. 그럼 100 epoch이면 과적합이 확실히 보이겠지?
+
+![E1 정확도](results/figures/1_E1_accuracy.png)
+
+| epoch | 학습 loss | 학습 정확도 | 테스트 정확도 | gap |
+| ---: | ---: | ---: | ---: | ---: |
+| 30 | 0.0315 | 99.41% | 97.78% | 1.63 |
+| 100 | **0.0043** | **100.00%** | **97.92%** | 2.08 |
+
+- 학습 사진은 100% 맞힌다. 학습 loss는 0.0043까지 내려갔다.
+- 그런데 **테스트 정확도는 떨어지지 않았다.** 38 epoch 이후 97.8~98.0%에서 멈췄다.
+
+예상과 달랐다. 대신 다른 곳에서 변화가 보였다.
+
+![E1 테스트 loss](results/figures/2_E1_test_loss.png)
+
+- 테스트 loss는 38 epoch에서 가장 낮았고, 그 뒤로 **14% 다시 올랐다.**
+
+| 테스트 사진 | 38 epoch | 100 epoch |
+| --- | ---: | ---: |
+| 맞힌 사진의 평균 loss | 0.0164 | 0.0090 (더 확신하며 맞힘) |
+| 틀린 사진의 평균 loss | 2.523 | **3.190** |
+| 틀린 사진에서 고른 오답의 평균 확률 | 72.5% | **77.8%** |
+
+- 오른 몫은 전부 틀린 사진에서 나왔고, 맞힌 사진 쪽은 오히려 줄었다. 모델이 **틀리는 사진에 점점 더 확신하며** 틀리고 있었다.
+- 정확도만으로는 안 보이는 과적합이 **loss에는 보였다.** 이번 실험에서는 38 epoch부터 시작되고 있었다.
+
+## 5. 과적합을 더 확실하게 보려면?
+
+과적합은 맞다. 그런데 학습 정확도는 100%, 테스트는 97.92%로 차이(gap)가 2.08%p밖에 안 된다. 이 정도로는 과적합을 제대로 봤다고 하기 어렵다.
+
+그래서 과적합이 더 확실히 날 만한 조건 두 가지를 만들어 제대로 관찰해 보기로 했다.
+
+1. **데이터를 줄인다.** 외울 사진이 적을수록 외우기 쉽다.
+2. **더 어려운 데이터를 쓴다.** MNIST는 가운데 정렬된 흑백 손글씨라 학습과 테스트가 많이 닮았다. 덜 닮은 데이터라면 외운 것이 테스트에 덜 통할 것이다.
+
+모델과 학습 설정은 그대로 두고, **데이터만 바꿨다.**
+
+| 실험 | 데이터 | 학습 사진 | 바꾼 것 |
+| --- | --- | ---: | --- |
+| E1 | MNIST | 60,000 | 기준 |
+| E2 | MNIST 일부 | 27,455 | 양 |
+| E4 | MNIST 일부 | 10,000 | 양 |
+| E3 | 수화 MNIST (손 사진, 24개 클래스) | 27,455 | 데이터 종류 (E2와 양이 같음) |
+
+공통 조건: 784 → 128 → 클래스 수, SGD lr 0.1, batch 128, 100 epoch, seed 0.
+
+## 6. 조건 1: 데이터를 줄이면?
+
+![양별 gap](results/figures/3_gap_by_data_size.png)
+
+학습 사진이 6만 → 2.7만 → 1만 장으로 줄수록 gap이 2.08 → 2.80 → **4.19**로 커졌다. 테스트 정확도는 97.92% → 95.80%로 낮아졌다.
+
+과적합은 커졌다. 그래도 **테스트 정확도는 떨어지지 않고 더 낮은 곳에서 멈췄다.**
+
+**결론: 데이터가 적을수록 과적합은 커진다.**
+
+## 7. 조건 2: 더 어려운 데이터를 쓰면?
+
+![최종 gap](results/figures/5_final_gap.png)
+
+**Sign Language MNIST**를 MNIST와 같은 27,455장으로 맞췄다. MNIST는 gap 2.80, 수화는 **23.80**이다. 수화도 학습 사진은 100% 맞히지만 테스트는 76.20%에 그쳤다.
+
+과적합이 확실히 보였다. 그런데 여기서도 **테스트 정확도는 학습이 안정된 뒤(51 epoch~)로 74~77% 사이에서 거의 멈췄다.** 떨어지지는 않았다.
+
+양을 1/6로 줄였을 때 gap은 2.1%p 커졌고, 데이터 종류를 바꿨을 때는 21%p 커졌다.
+
+**결론: 양이 같아도 데이터가 어려우면 과적합은 훨씬 커진다.**
+
+수화 데이터는 적은 원본 사진을 증강해서 만든 데이터라, "어려워서"뿐 아니라 학습·테스트 사이의 분포 차이도 gap에 영향을 줬을 수 있다. (부록 한계 참고)
+
+## 8. 정리
+
+처음 질문은 "더 학습시키면 정확도도 계속 오를까?"였다.
+
+| | 처음 생각 | 실험에서 본 것 | 근거 |
+| --- | --- | --- | --- |
+| 과적합의 모습 | 많이 돌리면 테스트 정확도가 떨어진다 | 이번 실험 조건(깨끗한 라벨 등)에서는 떨어지지 않고 **멈췄다.** 학습과의 차이만 벌어졌다 | MNIST 6만·1만 장, 수화 모두 100 epoch까지 테스트 정확도가 떨어지지 않음 |
+| 과적합을 알아보는 법 | 정확도를 본다 | 정확도만으로는 안 보이는 과적합이 **테스트 loss에는 보인다** | 정확도는 98%에서 그대로인데, 테스트 loss는 38 epoch 이후 14% 오름. 오른 몫은 전부 틀린 사진이고 맞힌 사진 쪽은 감소 |
+| 과적합의 크기 | 많이 돌릴수록 계속 커진다 | 이번 실험에서는 50~70 epoch쯤 멈췄다. 멈추는 높이는 **데이터**가 정했다 | gap: MNIST 6만 2.08, 2.7만 2.80, 1만 4.19, 수화 23.80 |
+
+**그래서**
+
+- 학습을 언제 멈출지 정할 때는 정확도와 함께 loss를 본다. 이번 MNIST에서는 loss가 38 epoch에서 가장 낮았다.
+- 과적합이 어디까지 커질지는 데이터가 정하므로, 학습을 더 돌리기 전에 데이터의 양과 종류부터 확인한다.
+
+이론으로 알던 과적합과, 직접 돌려서 본 과적합은 달랐다.
+
+---
+
+## 부록
+
+### 한계
+
+- E2와 E3는 양은 같지만 클래스 수(10 vs 24)가 다르다.
+- 수화 데이터의 학습·테스트가 어떻게 나뉘었는지(같은 사람의 손인지 등)는 확인하지 않았다. 적은 원본 사진을 증강해 만든 데이터라 분포 차이가 gap을 키웠을 수 있다. 그래서 수화의 큰 gap을 "데이터가 복잡해서"로만 설명할 수는 없다.
+- 실험마다 seed 0으로 한 번씩만 돌렸다.
+- 검증(validation) 데이터를 따로 나누지 않았다. 멈출 시점(38 epoch)은 테스트 loss로 본 값이라, 실제로 쓰려면 검증 데이터로 다시 정해야 한다.
+- 수화(E3)는 lr 0.1에서 처음 약 50 epoch 동안 학습이 여러 번 무너졌다가 회복했다. 최종 값은 안정된 뒤의 값이다.
+
+![MNIST vs 수화](results/figures/4_mnist_vs_sign.png)
+
+### 다시 돌려 보기
 
 ```bash
-conda create -n mnist-nn python=3.12 -y
-conda activate mnist-nn
-pip install -r requirements.txt
-python download_mnist.py
-
-pytest tests/ -v
-python tools/selfcheck.py --day 1
+python experiments/overfit.py          # E1~E4, 결과는 results/E*.csv
 ```
 
-처음 전체 테스트가 실패하는 것은 정상입니다. 현재 Day의 TODO를 직접 구현하고 해당 테스트부터 통과시키세요.
-
-모든 명령은 프로젝트 루트(`README.md`가 있는 폴더)에서 실행합니다.
-
-### Mac
-
-1. [Miniconda](https://docs.conda.io/en/latest/miniconda.html)를 설치합니다. Apple Silicon은 `arm64`, Intel Mac은 `x86_64` 설치 파일을 선택합니다.
-2. 터미널을 새로 열고 위 "빠른 시작" 명령을 순서대로 실행합니다.
-
-### Windows
-
-1. [Miniconda](https://docs.conda.io/en/latest/miniconda.html) Windows 설치 파일을 설치합니다.
-2. 시작 메뉴에서 **Anaconda Prompt (miniconda3)** 를 열고 프로젝트 폴더로 이동합니다.
-   ```bat
-   cd C:\path\to\mnist-lab
-   ```
-3. 위 "빠른 시작" 명령을 순서대로 실행합니다. PowerShell에서 `conda activate`가 동작하지 않으면 `conda init powershell` 실행 후 터미널을 다시 엽니다.
-
-### Colab
-
-`mnist_lab.ipynb`를 Colab에서 열고 맨 위 환경설정 셀을 실행하면 저장소 URL과 GitHub token을 묻습니다. 저장소 URL은 `https://github.com/USERNAME/mnist-lab`처럼 입력하고, 공개 저장소라면 token 입력란에서 Enter를 누릅니다.
-
-### 데이터
-
-`python download_mnist.py`가 MNIST를 `data/mnist.npz`에 저장합니다. 노트북이나 `load_mnist()`를 처음 실행할 때도 파일이 없으면 자동으로 내려받습니다. `data/mnist.npz`는 `.gitignore`에 포함되어 있으므로 commit하지 않습니다.
-
-## 직접 구현하는 범위
-
-| Day | 파일 | 구현 대상 |
-| ---: | --- | --- |
-| 1 | `src/layers.py` | `Affine.forward` |
-| 1 | `src/activations.py` | `ReLU.forward` |
-| 1 | `src/losses.py` | `SoftmaxWithLoss.forward` |
-| 2 | `src/losses.py` | `SoftmaxWithLoss.backward` |
-| 2 | `src/activations.py` | `ReLU.backward` |
-| 2 | `src/layers.py` | `Affine.backward` |
-| 3 | `src/optimizers.py` | `SGD.update` |
-| 3 | `src/training.py` | `train()`의 Forward, Loss, Backward, Update 연결 |
-
-`TwoLayerNet`, 데이터 처리, 미니배치, Adam, BatchNorm, Dropout, gradient check, 평가와 그래프 코드는 제공됩니다. 제공 코드를 다시 작성할 필요는 없지만 핵심 함수가 어디서 호출되는지는 읽어야 합니다.
-
-## 3일 진행
-
-| Day | 주제 | 주요 검증 |
-| ---: | --- | --- |
-| 1 | Forward, logits, loss | 작은 배열 값, shape, 초기 loss |
-| 2 | Backward와 chain rule | backward 실제 값, gradient check |
-| 3 | SGD와 end-to-end 학습 | Synthetic Smoke, 전체 테스트, MNIST baseline 1회 |
-
-- 정확도 임계값과 learning-rate·optimizer·hidden-size 비교는 필수가 아닙니다.
-- 테스트를 빨리 통과했다면 추가 실험보다 수식, shape, 중간값, gradient 흐름을 먼저 설명하세요.
-- 실제 MNIST에서는 고정 baseline을 한 번 실행해 loss 감소와 관찰 정확도만 기록합니다.
-
-## AI 활용
-
-AI는 수식과 shape 설명, NumPy API 확인, 자신이 작성한 코드의 오류 메시지 해석에 사용할 수 있습니다. TODO 함수 전체 구현이나 테스트 정답 코드를 생성해 붙여 넣는 용도로 사용하지 않습니다. 받은 설명은 작은 배열, 단위 테스트, gradient check 중 하나로 직접 검증하고 `LEARNING_LOG.md`와 `REPORT.md`에 기록합니다.
-
-## 완료 기준
-
-```bash
-python tools/selfcheck.py --all
-```
-
-다음을 모두 완료하면 과제를 마친 것입니다.
-
-- 전체 테스트와 gradient check 통과
-- Synthetic Smoke에서 loss 감소와 parameter 변화 확인
-- MNIST baseline 1회 실행과 loss 변화 기록
-- `REPORT.md`와 AI·참고 기록 작성
-- 핵심 계산을 코드 없이 수식과 shape으로 설명
-
-높은 정확도나 여러 설정 실험은 완료 기준이 아닙니다.
+그래프는 `experiments/overfit_plots.ipynb`를 Colab에서 실행해 그린다. 실험 계획과 판단 기준은 `docs/overfit-experiment-plan.md`에 있다.
